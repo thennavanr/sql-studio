@@ -1,6 +1,8 @@
 // MongoDB result rendering: a Compass-style list of documents with in-place
-// Edit / Copy / Delete, plus the document editor used for editing and inserts.
-import type { EditorView } from '@codemirror/view';
+// Edit / Copy / Delete. Edit opens the document in an editor that fills the
+// results pane; inserts use a dialog.
+import { keymap, type EditorView } from '@codemirror/view';
+import { Prec } from '@codemirror/state';
 import * as App from './wailsjs/go/main/App';
 import { confirmDialog, modal, showErrorDialog } from './dialogs';
 import { createDocEditor } from './editor';
@@ -204,6 +206,19 @@ export class DocsView {
   private collapseMode: boolean | undefined; // undefined = automatic
   private list: HTMLElement;
   private more: HTMLButtonElement;
+  private editing: {
+    i: number;
+    id: string;
+    card: HTMLElement;
+    pre: HTMLElement;
+    pane: HTMLElement;
+    view: EditorView;
+    status: HTMLElement;
+    saveBtn: HTMLButtonElement;
+    original: string;
+    scroll: number;
+    saving?: boolean;
+  } | null = null;
 
   constructor(
     private connId: string,
@@ -246,37 +261,125 @@ export class DocsView {
     const card = h('div', { class: 'doc-card' }, h('div', { class: 'doc-num' }, String(i + 1)), pre, actions);
     if (this.info.editable && this.info.collection && this.info.ids[i]) {
       actions.append(
-        h('button', { class: 'icon-btn', title: 'Edit document', onclick: () => void this.edit(i, card, pre) }, icon('edit', 13)),
+        h('button', { class: 'icon-btn', title: 'Edit document', onclick: () => this.edit(i, card, pre) }, icon('edit', 13)),
         h('button', { class: 'icon-btn danger', title: 'Delete document', onclick: () => void this.remove(i, card) }, icon('trash', 13)),
       );
     }
     card.addEventListener('dblclick', (e) => {
       if ((e.target as HTMLElement).closest('.tw, .sum')) return;
-      if (this.info.editable && !card.classList.contains('deleted')) void this.edit(i, card, pre);
+      if (this.info.editable && !card.classList.contains('deleted')) this.edit(i, card, pre);
     });
     return card;
   }
 
-  private async edit(i: number, card: HTMLElement, pre: HTMLElement) {
+  /** True while a document is open in the in-pane editor. */
+  isEditing(): boolean {
+    return !!this.editing;
+  }
+
+  /** True when the open document has changes that are not saved. */
+  hasUnsavedEdit(): boolean {
+    const e = this.editing;
+    return !!e && e.view.state.doc.toString() !== e.original;
+  }
+
+  /**
+   * Opens the document in an editor that fills the results pane, in place of
+   * the document list. Save or Cancel returns to the list at the same card.
+   */
+  private edit(i: number, card: HTMLElement, pre: HTMLElement) {
+    if (this.editing) {
+      if (this.editing.i === i) this.editing.view.focus();
+      return;
+    }
     const { database, collection } = this.info;
     const id = this.info.ids[i];
-    await documentEditor(`Edit document in ${database}.${collection}`, this.info.docs[i], 'Save', async (text) => {
-      try {
-        const stored = await App.MongoReplaceDocument(this.connId, database, collection, id, text);
-        this.info.docs[i] = stored;
-        renderTree(pre, stored, this.collapseMode);
-        card.classList.add('changed');
-        this.onChange(`Updated document ${id} in ${collection}. Re-run the query to refresh the Table view.`);
-        return null;
-      } catch (e) {
-        return errText(e);
-      }
-    });
+    const original = this.info.docs[i];
+    const status = h('span', { class: 'doc-edit-status' });
+    const host = h('div', { class: 'doc-edit-host' });
+    const saveBtn = h('button', { class: 'btn small primary', title: 'Save the document (⌘S or ⌘↵)', onclick: () => void this.saveEdit() }, 'Save');
+    const pane = h(
+      'div',
+      { class: 'doc-edit-pane' },
+      h(
+        'div',
+        { class: 'doc-edit-bar' },
+        h('div', { class: 'doc-edit-title' }, h('strong', {}, `Editing document ${i + 1}`), h('span', { class: 'muted' }, ` _id ${id} in ${database}.${collection}`)),
+        status,
+        h('button', { class: 'btn small', title: 'Discard changes and return to the documents (Esc)', onclick: () => void this.cancelEdit() }, 'Cancel'),
+        saveBtn,
+      ),
+      host,
+      h('div', { class: 'doc-edit-hint' }, "mongosh syntax: ObjectId('…'), ISODate('…'), Long('…'), Decimal128('…'), NumberInt(…), /regex/i. ⌘S or ⌘↵ saves, Esc cancels."),
+    );
+    const keys = keymap.of([
+      { key: 'Mod-s', run: () => (void this.saveEdit(), true) },
+      { key: 'Mod-Enter', run: () => (void this.saveEdit(), true) },
+    ]);
+    const esc = keymap.of([{ key: 'Escape', run: () => (void this.cancelEdit(), true) }]);
+    const scroll = this.el.scrollTop;
+    this.el.classList.add('editing');
+    this.el.append(pane);
+    const view = createDocEditor(host, original, state.settings.fontSize, [Prec.highest(keys), esc]);
+    this.editing = { i, id, card, pre, pane, view, status, saveBtn, original, scroll };
+    view.focus();
+  }
+
+  /** Saves the open document. Returns true when saved (or nothing was open). */
+  async saveEdit(): Promise<boolean> {
+    const e = this.editing;
+    if (!e || e.saving) return !e;
+    const { database, collection } = this.info;
+    const text = e.view.state.doc.toString();
+    e.saving = true;
+    e.saveBtn.disabled = true;
+    e.status.className = 'doc-edit-status';
+    e.status.textContent = 'Saving…';
+    try {
+      const stored = await App.MongoReplaceDocument(this.connId, database, collection, e.id, text);
+      this.info.docs[e.i] = stored;
+      renderTree(e.pre, stored, this.collapseMode);
+      e.card.classList.add('changed');
+      this.close();
+      this.onChange(`Updated document ${e.id} in ${collection}. Re-run the query to refresh the Table view.`);
+      return true;
+    } catch (err) {
+      e.status.className = 'doc-edit-status err';
+      e.status.textContent = errText(err);
+      e.status.title = errText(err);
+      return false;
+    } finally {
+      e.saving = false;
+      e.saveBtn.disabled = false;
+    }
+  }
+
+  /** Leaves the editor, asking first when there are unsaved changes. */
+  async cancelEdit(): Promise<boolean> {
+    if (!this.editing) return true;
+    if (this.hasUnsavedEdit() && !(await confirmDialog('Discard changes', 'Discard your changes to this document?', 'Discard', true))) {
+      this.editing?.view.focus();
+      return false;
+    }
+    this.close();
+    return true;
+  }
+
+  private close() {
+    const e = this.editing;
+    if (!e) return;
+    this.editing = null;
+    e.view.destroy();
+    e.pane.remove();
+    this.el.classList.remove('editing');
+    this.el.scrollTop = e.scroll;
+    e.card.scrollIntoView({ block: 'nearest' });
   }
 
   private async remove(i: number, card: HTMLElement) {
     const { database, collection } = this.info;
     const id = this.info.ids[i];
+    if (this.editing?.i === i) return;
     if (!(await confirmDialog('Delete document', `Delete the document with _id ${id} from ${database}.${collection}? This cannot be undone.`, 'Delete', true))) return;
     try {
       await App.MongoDeleteDocument(this.connId, database, collection, id);

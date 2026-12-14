@@ -257,6 +257,7 @@ export class Workspace {
       const ok = await confirmDialog('Close tab', `“${t.title}” has unsaved changes. Close anyway?`, 'Close', true);
       if (!ok) return;
     }
+    if (!(await this.confirmDiscardDocEdit(t))) return;
     void App.CloseTab(t.id);
     t.view.destroy();
     t.el.remove();
@@ -491,9 +492,21 @@ export class Workspace {
 
   // ---------- execution ----------
 
+  /** The results' document view that has a document open for editing. */
+  private docEditor(t: QueryTab): DocsView | undefined {
+    return t.results.find((r) => r?.docsView?.isEditing())?.docsView;
+  }
+
+  /** Asks before discarding an unsaved document edit; true to go ahead. */
+  private async confirmDiscardDocEdit(t: QueryTab): Promise<boolean> {
+    if (!this.docEditor(t)?.hasUnsavedEdit()) return true;
+    return confirmDialog('Unsaved document', 'A document you are editing in the results has unsaved changes. Discard them?', 'Discard', true);
+  }
+
   async execute(mode: 'auto' | 'current' | 'all') {
     const t = this.active;
     if (!t || t.running) return;
+    if (!(await this.confirmDiscardDocEdit(t))) return;
     const doc = t.view.state.doc;
     const sel = t.view.state.selection.main;
     let from = 0;
@@ -1062,6 +1075,13 @@ export class Workspace {
   async save(saveAs = false) {
     const t = this.active;
     if (!t) return;
+    const de = this.docEditor(t);
+    if (de && !saveAs && !t.view.hasFocus) {
+      // ⌘S with a document open in the results saves the document, unless the
+      // query editor has focus.
+      await de.saveEdit();
+      return;
+    }
     try {
       const ext = this.isMongoTab(t) ? '.js' : this.isRedisTab(t) ? '.redis' : '.sql';
       const base = t.title.replace(/\.(sql|js|txt)$/i, '').replace(/[^\w.-]+/g, '_');

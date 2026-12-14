@@ -1219,6 +1219,73 @@ dialog.modal form {
   overflow: auto;
   padding: 8px 10px 16px;
 }
+.docs-view.editing {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.docs-view.editing > .doc-list,
+.docs-view.editing > .doc-more {
+  display: none !important;
+}
+.doc-edit-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.doc-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-bar);
+  flex: none;
+}
+.doc-edit-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  min-width: 0;
+}
+.doc-edit-title .muted {
+  color: var(--text-2);
+  opacity: 0.8;
+}
+.doc-edit-status {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  color: var(--text-2);
+}
+.doc-edit-status.err {
+  color: var(--err);
+}
+.doc-edit-host {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.doc-edit-host .cm-editor {
+  height: 100%;
+}
+.doc-edit-host .cm-editor.cm-focused {
+  outline: none;
+}
+.doc-edit-hint {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 11px;
+  opacity: 0.7;
+  border-top: 1px solid var(--border-soft);
+}
 .doc-list {
   display: flex;
   flex-direction: column;

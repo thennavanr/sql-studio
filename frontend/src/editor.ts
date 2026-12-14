@@ -1,6 +1,6 @@
 import { basicSetup } from 'codemirror';
 import { EditorView, keymap } from '@codemirror/view';
-import { Compartment, EditorState, Facet, Prec } from '@codemirror/state';
+import { Compartment, EditorState, Facet, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab, lineComment, lineUncomment, toggleComment } from '@codemirror/commands';
 import { sql, MSSQL } from '@codemirror/lang-sql';
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript';
@@ -302,12 +302,12 @@ export function setSQLMode(view: EditorView) {
 }
 
 /** A small editor for a single document (edit / insert dialogs). */
-export function createDocEditor(parent: HTMLElement, doc: string, fontSize: number): EditorView {
+export function createDocEditor(parent: HTMLElement, doc: string, fontSize: number, extra: Extension[] = []): EditorView {
   return new EditorView({
     parent,
     state: EditorState.create({
       doc,
-      extensions: [basicSetup, keymap.of([indentWithTab]), mongoLang(), themeComp.of(isDark() ? oneDark : lightTheme), Prec.high(fontTheme(fontSize)), EditorState.tabSize.of(2)],
+      extensions: [...extra, basicSetup, keymap.of([indentWithTab]), mongoLang(), themeComp.of(isDark() ? oneDark : lightTheme), Prec.high(fontTheme(fontSize)), EditorState.tabSize.of(2)],
     }),
   });
 }
