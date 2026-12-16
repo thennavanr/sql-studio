@@ -439,6 +439,22 @@ body.resizing-v * {
 .tabbar::-webkit-scrollbar {
   display: none;
 }
+.tab-kind {
+  display: inline-flex;
+  flex: none;
+}
+.tab-kind.sql {
+  color: #2f7ff0;
+}
+.tab-kind.mongo {
+  color: #13aa52;
+}
+.tab-kind.redis {
+  color: #d82c20;
+}
+.tab-kind.none {
+  color: var(--text-3);
+}
 .tab {
   --tab-color: transparent;
   display: flex;

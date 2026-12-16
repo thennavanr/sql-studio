@@ -285,6 +285,13 @@ export class Workspace {
     this.activate(this.tabs[(i + dir + this.tabs.length) % this.tabs.length]);
   }
 
+  /** Icon for the kind of connection a tab uses (SQL Server, MongoDB, Redis). */
+  private tabIcon(kind: string | undefined, connected: boolean): HTMLElement {
+    if (!connected) return h('span', { class: 'tab-kind none', title: 'No connection' }, icon('file', 13));
+    const [cls, name, label] = kind === 'mongodb' ? ['mongo', 'leaf', 'MongoDB'] : kind === 'redis' ? ['redis', 'redis', 'Redis'] : ['sql', 'server', 'SQL Server'];
+    return h('span', { class: 'tab-kind ' + cls, title: label }, icon(name, 13));
+  }
+
   private renderTabs() {
     const items = this.tabs.map((t) => {
       const cs = state.conns.get(t.connId);
@@ -296,7 +303,7 @@ export class Workspace {
           draggable: true,
           style: cs?.profile.color ? { '--tab-color': cs.profile.color } : {},
         },
-        t.running ? h('span', { class: 'spinner' }) : null,
+        t.running ? h('span', { class: 'spinner' }) : this.tabIcon(cs?.profile.kind, !!cs),
         h('span', { class: 'tab-title' }, t.title),
         h(
           'button',
