@@ -1,6 +1,6 @@
 cask "sql-studio" do
-  version "0.3.1"
-  sha256 "5634f30edbc2fe64830b898ee60101da0fc3af5b4a5fb30b3a889f94c0ba94fe"
+  version "0.3.2"
+  sha256 "15b861c76750c518e0a9b229101de681d1dc37f3f108db645d3ce5155cf30896"
 
   url "https://github.com/thennavanr/sql-studio/releases/download/v#{version}/SQL-Studio-macOS-universal.dmg"
   name "SQL Studio"
