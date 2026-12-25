@@ -1,0 +1,37 @@
+# Weekly dependency updates. Each pull request runs the full test suite
+# (SQL Server, MongoDB 4.2 and 7, Redis) and the security scan before merging.
+# Security fixes arrive as soon as an advisory is published, outside this schedule.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # 2.4 and later drop MongoDB 4.0 servers. Stay on 2.3.x on purpose.
+      - dependency-name: go.mongodb.org/mongo-driver/v2
+        versions: ['>= 2.4.0']
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']

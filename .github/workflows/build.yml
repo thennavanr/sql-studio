@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: ['dependabot/**'] # Dependabot branches are built through their pull request
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -92,7 +92,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2) # matches go.mod
       - name: Build
         env:
           INPUT_VERSION: ${{ inputs.version }}

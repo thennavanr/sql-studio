@@ -1,0 +1,7 @@
+# Go vulnerability IDs reviewed and accepted, one per line, with the reason.
+# The weekly scan fails on any other vulnerability the app's code can reach.
+
+# MongoDB driver GSSAPI (Kerberos) out-of-bounds read. That code is only built
+# with the "gssapi" build tag, which SQL Studio does not use. The fix (driver
+# 2.4.2+) also drops MongoDB 4.0 support.
+GO-2026-5327
